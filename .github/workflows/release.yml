@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    # The event's values reach the scripts only through env, so a release note is never run as shell.
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      BODY: ${{ github.event.release.body }}
+      URL: ${{ github.event.release.html_url }}
+      REPO: ${{ github.server_url }}/${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # The first release has no base, so it gets no compare link.
+      # The notes are rebuilt from the published body, so a re-run does not add the link twice.
+      - id: diff
+        run: |
+          base=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null) || exit 0
+          # The anchor of isa.toml: diff- and the SHA-256 of the path.
+          link="[$base...$TAG]($REPO/compare/$base...$TAG#diff-427ed8a84b5b67c0b7fd1613e902d3509ed59aa7db410b430a8eef8639760ac0)"
+          echo "link=$link" >> "$GITHUB_OUTPUT"
+          gh release edit "$TAG" --notes "$BODY"$'\n\n'"差分: $link"
+      # Discord takes at most 2000 characters; flags 4 suppresses URL previews.
+      - id: discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          LINK: ${{ steps.diff.outputs.link }}
+        run: |
+          jq -n --arg tag "$TAG" --arg url "$URL" --arg link "$LINK" --arg body "$BODY" '
+            ("**cpuex26-5/isa \($tag)** をリリースしました: \($url)\n"
+              + (if $link == "" then "" else "差分: \($link)\n" end) + "\n") as $head
+            | {content: ($head + $body[0:(2000 - ($head | length))]),
+               allowed_mentions: {parse: []}, flags: 4}' \
+          | curl --fail-with-body -sS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
