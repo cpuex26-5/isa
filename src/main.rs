@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use isa::Isa;
+use isa::doc::Commit;
 
 /// Tools for the cpuex26-5 ISA.
 #[derive(Parser)]
@@ -25,6 +26,9 @@ enum Command {
         /// The commit the doc is generated from, linked from its header
         #[arg(long)]
         commit: Option<String>,
+        /// The latest release tag, when the commit comes after it; links the unreleased changes
+        #[arg(long, requires = "commit")]
+        base: Option<String>,
     },
 }
 
@@ -39,8 +43,12 @@ fn main() -> anyhow::Result<()> {
         None => Isa::embedded().context("invalid embedded isa.toml")?,
     };
     match cli.command {
-        Command::Doc { out, commit } => {
-            let html = isa::doc::render(&isa, jiff::ZonedDateTime::now().date(), commit.as_deref());
+        Command::Doc { out, commit, base } => {
+            let commit = commit.as_deref().map(|sha| Commit {
+                sha,
+                base: base.as_deref(),
+            });
+            let html = isa::doc::render(&isa, jiff::ZonedDateTime::now().date(), commit);
             fs::create_dir_all(&out).with_context(|| format!("cannot create {}", out.display()))?;
             let path = out.join("index.html");
             fs::write(&path, html).with_context(|| format!("cannot write {}", path.display()))?;

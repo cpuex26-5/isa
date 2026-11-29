@@ -11,9 +11,18 @@ use crate::{Isa, Register};
 const CSS: &str = include_str!("doc.css");
 const FONTS: &str = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const REPO: &str = env!("CARGO_PKG_REPOSITORY");
+/// The anchor of `isa.toml` in GitHub's compare view: `diff-` and the SHA-256 of the path.
+const ISA_TOML_DIFF: &str = "diff-427ed8a84b5b67c0b7fd1613e902d3509ed59aa7db410b430a8eef8639760ac0";
+
+/// The commit the doc is generated from.
+pub struct Commit<'a> {
+    pub sha: &'a str,
+    /// The latest release tag, when `sha` comes after it.
+    pub base: Option<&'a str>,
+}
 
 /// Renders the doc of `isa`, generated on `date` from `commit`.
-pub fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<&str>) -> String {
+pub fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<Commit<'_>>) -> String {
     let cols = columns(isa);
     html! {
         (DOCTYPE)
@@ -54,7 +63,7 @@ pub fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<&str>) -> Strin
     .into_string()
 }
 
-fn header(date: jiff::civil::Date, commit: Option<&str>) -> Markup {
+fn header(date: jiff::civil::Date, commit: Option<Commit<'_>>) -> Markup {
     let nav = [
         ("pg-fmt", "命令形式"),
         ("pg-ins", "命令一覧"),
@@ -67,10 +76,14 @@ fn header(date: jiff::civil::Date, commit: Option<&str>) -> Markup {
             nav { @for (id, title) in nav { a href={ "#" (id) } { (title) } } }
             div.pg-meta {
                 (date) " ・ "
-                @if let Some(commit) = commit {
+                @if let Some(Commit { sha, base }) = commit {
                     "isa.toml @ "
-                    a.sha href={ (REPO) "/blob/" (commit) "/isa.toml" } { (commit.get(..7).unwrap_or(commit)) }
+                    a.sha href={ (REPO) "/blob/" (sha) "/isa.toml" } { (sha.get(..7).unwrap_or(sha)) }
                     " ・ "
+                    @if let Some(base) = base {
+                        a href={ (REPO) "/compare/" (base) "..." (sha) "#" (ISA_TOML_DIFF) } { (base) " 以降の未リリースの変更" }
+                        " ・ "
+                    }
                 }
                 a href={ (REPO) "/releases" } { "Releases" }
             }
