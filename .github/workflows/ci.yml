@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -23,9 +24,21 @@ jobs:
     env:
       TZ: Asia/Tokyo
     steps:
+      # Build from main even on a tag push, so the doc drops its link to the unreleased changes.
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: Swatinem/rust-cache@v2
-      - run: cargo run --locked -- doc -o site --commit ${{ github.sha }}
+      - id: rev
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if base=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null) \
+            && [ "$(git rev-parse "$base^{commit}")" != "$sha" ]; then
+            echo "args=--base $base" >> "$GITHUB_OUTPUT"
+          fi
+      - run: cargo run --locked -- doc -o site --commit ${{ steps.rev.outputs.sha }} ${{ steps.rev.outputs.args }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
