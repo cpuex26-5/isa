@@ -193,6 +193,30 @@ impl Instruction {
                 return Err(err(format!("`{field}` is neither fixed nor an operand")));
             }
         }
+        // Each operand needs bits that `enc` leaves free.
+        let free = |field: &str| {
+            insn.format.slots.iter().any(|slot| {
+                let named = match &slot.kind {
+                    SlotKind::Field(f) => f == field,
+                    SlotKind::Imm(_) => field == "imm",
+                };
+                named && insn.mask & slot.mask() != slot.mask()
+            })
+        };
+        if let Some(&(word, _)) = insn
+            .operands
+            .iter()
+            .flat_map(|o| o.words())
+            .find(|&&(_, field)| !free(field))
+        {
+            return Err(err(format!("`{word}` fills no free bits")));
+        }
+        let bits = insn.free_imm_bits();
+        if let (Some(&lo), Some(&hi)) = (bits.iter().min(), bits.iter().max())
+            && hi - lo + 1 != bits.len() as u32
+        {
+            return Err(err("the free bits of `imm` are not contiguous".to_owned()));
+        }
         Ok(insn)
     }
 
@@ -212,11 +236,9 @@ impl Instruction {
         (self.mask & mask == mask).then(|| (self.pattern & mask) >> slot.lo)
     }
 
-    /// The values the immediate operand accepts.
-    pub(crate) fn range(&self) -> Option<Range> {
-        let word = self.filler("imm")?;
-        let free: Vec<u32> = self
-            .format
+    /// The immediate bits that `enc` does not fix.
+    fn free_imm_bits(&self) -> Vec<u32> {
+        self.format
             .slots
             .iter()
             .flat_map(|slot| match &slot.kind {
@@ -228,7 +250,13 @@ impl Instruction {
                     .collect(),
                 SlotKind::Field(_) => Vec::new(),
             })
-            .collect();
+            .collect()
+    }
+
+    /// The values the immediate operand accepts.
+    pub(crate) fn range(&self) -> Option<Range> {
+        let word = self.filler("imm")?;
+        let free = self.free_imm_bits();
         let (lo, hi) = (*free.iter().min()?, *free.iter().max()?);
         let signed = matches!(word, "imm" | "label");
         let (start, end) = if signed {

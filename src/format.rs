@@ -39,11 +39,16 @@ impl Format {
         };
         let mut pos: u32 = 32;
         let mut slots = Vec::new();
+        let mut seen = Vec::new();
         for token in layout.split_whitespace() {
             let (kind, width) = match token.strip_prefix("imm[").and_then(|s| s.strip_suffix(']')) {
                 Some(spec) => {
                     let bits =
                         parse_bits(spec).ok_or_else(|| err(format!("malformed `{token}`")))?;
+                    if let Some(bit) = bits.iter().find(|&bit| seen.contains(bit)) {
+                        return Err(err(format!("`imm[{bit}]` appears twice")));
+                    }
+                    seen.extend(&bits);
                     let width = bits.len() as u32;
                     (SlotKind::Imm(bits), width)
                 }
