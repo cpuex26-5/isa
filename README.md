@@ -10,7 +10,7 @@ To generate the doc locally, run `cargo run -- doc`; it writes `site/index.html`
 Install `isa` of a version, and assemble a program with it:
 
 ```
-cargo install --git https://github.com/cpuex26-5/isa --tag vX.Y.Z
+cargo install --locked --git https://github.com/cpuex26-5/isa --tag vX.Y.Z
 isa asm prog.s
 ```
 

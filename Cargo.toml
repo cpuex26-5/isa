@@ -2,6 +2,7 @@
 name = "isa"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 description = "The cpuex26-5 ISA: the doc and the assembler generated from isa.toml"
 repository = "https://github.com/cpuex26-5/isa"
 publish = false
