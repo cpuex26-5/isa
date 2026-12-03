@@ -98,6 +98,13 @@ pub(crate) fn run(isa: &Isa, input: &Path) -> anyhow::Result<()> {
 mod tests {
     use super::*;
 
+    fn words(src: &str) -> Vec<u32> {
+        let out =
+            assemble(&Isa::embedded().unwrap(), "test.s", src).unwrap_or_else(|e| panic!("{e}"));
+        let (words, _) = out.bytes.as_chunks::<4>();
+        words.iter().map(|&w| u32::from_le_bytes(w)).collect()
+    }
+
     fn error(src: &str) -> String {
         assemble(&Isa::embedded().unwrap(), "test.s", src)
             .err()
@@ -118,5 +125,35 @@ mod tests {
         assert!(error("slli a0, a0, -1").contains("shamt must be in [0, 32)"));
         assert!(error("lui a0, -1").contains("uimm must be in [0, 1048576)"));
         assert!(error("beq x0, x0, 5").contains("label must be a multiple of 2 in [-4096, 4096)"));
+    }
+
+    #[test]
+    fn li() {
+        for (imm, expected) in [
+            ("0x7ff", &[0x7ff00513][..]),
+            ("0x800", &[0x00001537, 0x80050513]),
+            ("-2048", &[0x80000513]),
+            ("-2049", &[0xfffff537, 0x7ff50513]),
+            ("0x12345fff", &[0x12346537, 0xfff50513]),
+            ("0xffff0000", &[0xffff0537, 0x00050513]),
+            ("0xffffffff", &[0x00000537, 0xfff50513]),
+        ] {
+            assert_eq!(words(&format!("li a0, {imm}")), expected, "{imm}");
+        }
+        assert_eq!(words("li a0, end\nend:"), [0x00400513]);
+        assert!(error("li a0, 0x100000000").contains("imm must be in [-2147483648, 4294967296)"));
+    }
+
+    #[test]
+    fn pseudos() {
+        assert_eq!(words("la a0, end\nend:"), [0x00000537, 0x00850513]);
+        assert_eq!(words("nop"), [0x00000013]);
+        assert_eq!(words("mv a0, a1"), [0x00058513]);
+        assert_eq!(words("ret"), [0x00008067]);
+        assert_eq!(words("back:\n nop\n j back"), [0x00000013, 0xffdff06f]);
+        assert_eq!(words("call f\nf:"), [0x004000ef]);
+        assert_eq!(words("fmv fa0, fa1"), [0x20b58553]);
+        assert_eq!(words("fneg fa0, fa1"), [0x20b59553]);
+        assert_eq!(words("fabs fa0, fa1"), [0x20b5a553]);
     }
 }

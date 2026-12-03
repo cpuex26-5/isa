@@ -65,7 +65,6 @@ impl Isa {
         Isa::parse(include_str!("../isa.toml"))
     }
 
-    #[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")]
     pub(crate) fn instruction(&self, name: &str) -> Option<&Instruction> {
         self.instructions.iter().find(|insn| insn.name == name)
     }

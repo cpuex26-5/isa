@@ -278,7 +278,6 @@ pub(crate) struct Line {
     /// As written in `isa.toml`.
     pub(crate) text: String,
     /// The mnemonic of an entry of `instructions`.
-    #[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")]
     pub(crate) insn: String,
     /// One per word of the instruction's operands: `imm(rs1)` takes two.
     pub(crate) args: Vec<Arg>,
@@ -288,7 +287,7 @@ pub(crate) enum Arg {
     /// An operand of the pseudo-instruction, by its word (`rd`, `imm`, `label`, …).
     Word(&'static str),
     /// A register or a number written as is, such as `x0` or `-1`.
-    Lit(#[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")] String),
+    Lit(String),
     /// `%hi(word)`
     Hi(&'static str),
     /// `%lo(word)`

@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use crate::format::SlotKind;
-use crate::insn::{Instruction, Operand, Range};
+use crate::insn::{Arg, Candidate, Instruction, Operand, Range};
 use crate::isa::{Bank, Isa};
 
 /// The customasm ruledef of `isa`: the subruledefs `xreg` and `freg`, a rule per
@@ -38,8 +38,74 @@ pub(crate) fn ruledef(isa: &Isa) -> String {
         writeln!(out, "        $le({})", encoding(insn)).unwrap();
         out.push_str("    }\n");
     }
+    for ps in &isa.pseudo {
+        for cand in &ps.expand {
+            writeln!(out, "    {} => {{", pattern(&ps.name, &ps.operands)).unwrap();
+            out.push_str(&expansion(isa, cand));
+            out.push_str("    }\n");
+        }
+    }
     out.push_str("}\n#bankdef text { #addr 0, #outp 0 }\n");
     out
+}
+
+/// The body of a rule for a pseudo-instruction candidate: its conditions,
+/// the values of `%hi` and `%lo`, and its lines as `asm { }` blocks.
+fn expansion(isa: &Isa, cand: &Candidate) -> String {
+    let mut out = String::new();
+    for (word, range) in &cand.conds {
+        writeln!(out, "        {}", check(word, word, range)).unwrap();
+    }
+    let mut locals = Vec::new();
+    let mut blocks = Vec::new();
+    for line in &cand.lines {
+        let insn = isa.instruction(&line.insn).expect("checked at load");
+        let width = insn.range().map_or(0, |range| range.width);
+        let mut args = line.args.iter().map(|a| arg(a, width, &mut locals));
+        let mut next = || args.next().expect("checked at load");
+        let texts: Vec<String> = insn
+            .operands
+            .iter()
+            .map(|&o| match o {
+                Operand::Mem => format!("{}({})", next(), next()),
+                _ => next(),
+            })
+            .collect();
+        let text = match texts.is_empty() {
+            true => insn.name.clone(),
+            false => format!("{} {}", insn.name, texts.join(", ")),
+        };
+        blocks.push(format!("asm {{ {text} }}"));
+    }
+    for local in locals {
+        writeln!(out, "        {local}").unwrap();
+    }
+    writeln!(out, "        {}", blocks.join(" @ ")).unwrap();
+    out
+}
+
+/// An argument of an expansion line as written in an `asm { }` block. `%hi` and `%lo`
+/// add to `locals` the variable they read; `width` is the immediate they go into.
+fn arg(arg: &Arg, width: u32, locals: &mut Vec<String>) -> String {
+    let (var, def) = match arg {
+        Arg::Word(word) => return format!("{{{word}}}"),
+        Arg::Lit(text) => return text.clone(),
+        Arg::Hi(word) => {
+            let lo = 32 - width;
+            let def = format!("(({word} + {}) >> {lo})`{width}", 1i64 << (lo - 1));
+            (format!("{word}_hi"), def)
+        }
+        Arg::Lo(word) => {
+            let half = 1i64 << (width - 1);
+            let def = format!("(({word} + {half}) & {}) - {half}", (1i64 << width) - 1);
+            (format!("{word}_lo"), def)
+        }
+    };
+    let local = format!("{var} = {def}");
+    if !locals.contains(&local) {
+        locals.push(local);
+    }
+    format!("{{{var}}}")
 }
 
 /// The pattern of a rule, such as `lw {rd: xreg}, {imm}({rs1: xreg})`.
