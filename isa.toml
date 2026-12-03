@@ -2,6 +2,7 @@ notation = [
   { sym = "sext", desc = "sign extension to 32 bits" },
   { sym = "M[a]", desc = "32-bit little-endian word in memory at byte address a" },
   { sym = "x[i:j]", desc = "bits i down to j of x" },
+  { sym = "{a, b}", desc = "concatenation, a in the upper bits" },
   { sym = "(c)", desc = "1 if condition c holds, 0 otherwise" },
   { sym = "<u, ≥u", desc = "unsigned comparison (signed otherwise)" },
   { sym = ">> / >>>", desc = "logical / arithmetic right shift" },
@@ -368,6 +369,27 @@ desc = "float square root"
 op = "fd ← √fs1"
 
 [[instructions]]
+name = "fsgnj"
+enc = "R opcode=1010011 funct3=000 funct7=0010000"
+asm = "fd, fs1, fs2"
+desc = "float sign inject"
+op = "fd ← {fs2[31], fs1[30:0]}"
+
+[[instructions]]
+name = "fsgnjn"
+enc = "R opcode=1010011 funct3=001 funct7=0010000"
+asm = "fd, fs1, fs2"
+desc = "float sign inject negated"
+op = "fd ← {~fs2[31], fs1[30:0]}"
+
+[[instructions]]
+name = "fsgnjx"
+enc = "R opcode=1010011 funct3=010 funct7=0010000"
+asm = "fd, fs1, fs2"
+desc = "float sign inject xor"
+op = "fd ← {fs1[31] ^ fs2[31], fs1[30:0]}"
+
+[[instructions]]
 name = "fmin"
 enc = "R opcode=1010011 funct3=000 funct7=0010100"
 asm = "fd, fs1, fs2"
@@ -502,6 +524,27 @@ asm = "rd, rs1"
 desc = "set if not equal to zero"
 op = "rd ← (rs1 ≠ 0)"
 expand = [["sltu rd, x0, rs1"]]
+
+[[pseudo]]
+name = "fmv"
+asm = "fd, fs1"
+desc = "float move"
+op = "fd ← fs1"
+expand = [["fsgnj fd, fs1, fs1"]]
+
+[[pseudo]]
+name = "fneg"
+asm = "fd, fs1"
+desc = "float negate"
+op = "fd ← −fs1"
+expand = [["fsgnjn fd, fs1, fs1"]]
+
+[[pseudo]]
+name = "fabs"
+asm = "fd, fs1"
+desc = "float absolute value"
+op = "fd ← |fs1|"
+expand = [["fsgnjx fd, fs1, fs1"]]
 
 [[pseudo]]
 name = "beqz"

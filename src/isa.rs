@@ -210,3 +210,19 @@ fn one_or_many<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error>
         OneOrMany::Many(v) => v,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encodings_are_distinct() {
+        let isa = Isa::embedded().unwrap();
+        for (i, a) in isa.instructions.iter().enumerate() {
+            for b in &isa.instructions[i + 1..] {
+                let differ = a.mask & b.mask & (a.pattern ^ b.pattern);
+                assert_ne!(differ, 0, "{} and {} collide", a.name, b.name);
+            }
+        }
+    }
+}
