@@ -5,6 +5,25 @@ The doc generated from it is at <https://cpuex26-5.github.io/isa/>.
 
 To generate the doc locally, run `cargo run -- doc`; it writes `site/index.html`.
 
+## Assembler
+
+Install `isa` of a version, and assemble a program with it:
+
+```
+cargo install --git https://github.com/cpuex26-5/isa --tag vX.Y.Z
+isa asm prog.s
+```
+
+`isa asm` writes the following next to `prog.s`:
+
+- `prog.bin`: the instruction words, little-endian.
+- `prog.hex`: one instruction word per line, for `$readmemh`.
+- `prog.lst`: the addresses and bytes with the source lines.
+
+The input follows [customasm](https://github.com/hlorenzi/customasm): comments start with `;`, and labels match `[A-Za-z_][A-Za-z0-9_]*`.
+The instructions are placed from address 0.
+Beyond 64 KiB, `isa asm` warns and still writes the output.
+
 ## Versions
 
 A version is a git tag `vMAJOR.MINOR.PATCH` with a GitHub Release.
@@ -32,8 +51,7 @@ https://github.com/cpuex26-5/isa/compare/<old>...<new>#diff-427ed8a84b5b67c0b7fd
 ## Releasing
 
 1. Push the tag `vX.Y.Z`.
-2. Point the assembler's dependency on this crate to `vX.Y.Z`, and release the assembler.
-3. Publish the GitHub Release of `vX.Y.Z` with the notes below.
+2. Publish the GitHub Release of `vX.Y.Z` with the notes below.
 
 Publishing appends a link to the comparison with the previous version to the notes (except for the first release), and posts them to Discord through the repository secret `DISCORD_WEBHOOK_URL`.
 
@@ -44,7 +62,7 @@ Publishing appends a link to the comparison with the previous version to the not
 - simulator: 要 — fmin, fmax を実装
 - core: 要 — 同上
 - compiler: 任意 — fmin, fmax が使える
-- アセンブラ: cpuex-as v0.4.0 以降
+- アセンブラ: `isa` をこの版で入れ直す
 
 ## 変更
 - 命令 fmin, fmax を追加
