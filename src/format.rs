@@ -2,7 +2,7 @@
 
 use indexmap::IndexMap;
 
-use crate::Error;
+use crate::isa::Error;
 
 #[derive(Clone)]
 pub(crate) struct Format {

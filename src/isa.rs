@@ -1,9 +1,5 @@
 //! The cpuex26-5 ISA, loaded from `isa.toml`.
 
-pub mod doc;
-mod format;
-mod insn;
-
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer};
 
@@ -11,7 +7,7 @@ use crate::format::Format;
 use crate::insn::{Instruction, Pseudo, RawInstruction};
 
 /// The ISA described by `isa.toml`.
-pub struct Isa {
+pub(crate) struct Isa {
     pub(crate) notation: Vec<Notation>,
     pub(crate) formats: Vec<Format>,
     pub(crate) registers: Registers,
@@ -23,7 +19,7 @@ pub struct Isa {
 
 impl Isa {
     /// Parses the text of an `isa.toml`.
-    pub fn parse(src: &str) -> Result<Isa, Error> {
+    pub(crate) fn parse(src: &str) -> Result<Isa, Error> {
         let src: Source = toml::from_str(src)?;
         let formats = src
             .formats
@@ -47,7 +43,7 @@ impl Isa {
     }
 
     /// The `isa.toml` of this repository, embedded at build time.
-    pub fn embedded() -> Result<Isa, Error> {
+    pub(crate) fn embedded() -> Result<Isa, Error> {
         Isa::parse(include_str!("../isa.toml"))
     }
 
@@ -57,7 +53,7 @@ impl Isa {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum Error {
+pub(crate) enum Error {
     #[error(transparent)]
     Toml(#[from] toml::de::Error),
     #[error("{at}: {msg}")]

@@ -6,7 +6,7 @@ use maud::{DOCTYPE, Markup, PreEscaped, html};
 
 use crate::format::{Format, SlotKind, format_bits};
 use crate::insn::{Candidate, Instruction, Operand};
-use crate::{Isa, Register};
+use crate::isa::{Isa, Register};
 
 const CSS: &str = include_str!("doc.css");
 const FONTS: &str = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap";
@@ -15,14 +15,14 @@ const REPO: &str = env!("CARGO_PKG_REPOSITORY");
 const ISA_TOML_DIFF: &str = "diff-427ed8a84b5b67c0b7fd1613e902d3509ed59aa7db410b430a8eef8639760ac0";
 
 /// The commit the doc is generated from.
-pub struct Commit<'a> {
-    pub sha: &'a str,
+pub(crate) struct Commit<'a> {
+    pub(crate) sha: &'a str,
     /// The latest release tag, when `sha` comes after it.
-    pub base: Option<&'a str>,
+    pub(crate) base: Option<&'a str>,
 }
 
 /// Renders the doc of `isa`, generated on `date` from `commit`.
-pub fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<Commit<'_>>) -> String {
+pub(crate) fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<Commit<'_>>) -> String {
     let cols = columns(isa);
     html! {
         (DOCTYPE)

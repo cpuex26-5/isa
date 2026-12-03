@@ -3,8 +3,14 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use isa::Isa;
-use isa::doc::Commit;
+
+use crate::doc::Commit;
+use crate::isa::Isa;
+
+mod doc;
+mod format;
+mod insn;
+mod isa;
 
 /// Tools for the cpuex26-5 ISA.
 #[derive(Parser)]
@@ -48,7 +54,7 @@ fn main() -> anyhow::Result<()> {
                 sha,
                 base: base.as_deref(),
             });
-            let html = isa::doc::render(&isa, jiff::ZonedDateTime::now().date(), commit);
+            let html = doc::render(&isa, jiff::ZonedDateTime::now().date(), commit);
             fs::create_dir_all(&out).with_context(|| format!("cannot create {}", out.display()))?;
             let path = out.join("index.html");
             fs::write(&path, html).with_context(|| format!("cannot write {}", path.display()))?;

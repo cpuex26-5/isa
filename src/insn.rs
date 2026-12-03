@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer};
 
-use crate::Error;
+use crate::isa::Error;
 use crate::format::{Format, SlotKind, parse_bits};
 
 /// An operand in `asm`: one word of the operand vocabulary.
