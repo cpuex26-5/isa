@@ -4,8 +4,8 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer};
 
-use crate::isa::Error;
 use crate::format::{Format, SlotKind, parse_bits};
+use crate::isa::{Bank, Error, Registers};
 
 /// An operand in `asm`: one word of the operand vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -248,46 +248,269 @@ impl Instruction {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct RawPseudo {
+    name: String,
+    #[serde(deserialize_with = "operands")]
+    asm: Vec<Operand>,
+    desc: String,
+    op: String,
+    expand: Vec<Vec<String>>,
+}
+
+/// A pseudo-instruction, its expansion checked against the instructions.
 pub(crate) struct Pseudo {
     pub(crate) name: String,
-    #[serde(rename = "asm", deserialize_with = "operands")]
     pub(crate) operands: Vec<Operand>,
     pub(crate) desc: String,
     pub(crate) op: String,
+    /// In increasing length; the shortest whose `conds` hold is used.
     pub(crate) expand: Vec<Candidate>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct Candidate {
-    #[serde(rename = "if")]
-    pub(crate) cond: Option<Fits>,
-    pub(crate) to: Vec<String>,
+    pub(crate) lines: Vec<Line>,
+    /// The values the numeric operands must take, without duplicates, in order of first use.
+    pub(crate) conds: Vec<(&'static str, Range)>,
 }
 
-/// `<operand> fits <insn>`: the operand's value is in the immediate range of `insn`.
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-pub(crate) struct Fits {
-    pub(crate) operand: Operand,
+/// A line of an expansion, such as `lui rd, %hi(imm)`.
+pub(crate) struct Line {
+    /// As written in `isa.toml`.
+    pub(crate) text: String,
+    /// The mnemonic of an entry of `instructions`.
+    #[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")]
     pub(crate) insn: String,
+    /// One per word of the instruction's operands: `imm(rs1)` takes two.
+    pub(crate) args: Vec<Arg>,
 }
 
-impl TryFrom<String> for Fits {
-    type Error = String;
+pub(crate) enum Arg {
+    /// An operand of the pseudo-instruction, by its word (`rd`, `imm`, `label`, …).
+    Word(&'static str),
+    /// A register or a number written as is, such as `x0` or `-1`.
+    Lit(#[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")] String),
+    /// `%hi(word)`
+    Hi(&'static str),
+    /// `%lo(word)`
+    Lo(&'static str),
+}
 
-    fn try_from(s: String) -> Result<Fits, String> {
-        let err = || format!("expected `<operand> fits <instruction>`, found `{s}`");
-        let (operand, insn) = s.split_once(" fits ").ok_or_else(err)?;
-        Ok(Fits {
-            operand: Operand::parse(operand).ok_or_else(err)?,
-            insn: insn.to_owned(),
+/// What an operand word takes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Reg(Bank),
+    Num,
+    Label,
+}
+
+impl Operand {
+    /// The register bank: `X` for rd, rs1, rs2; `F` for fd, fs1, fs2.
+    pub(crate) fn bank(self) -> Option<Bank> {
+        match self {
+            Operand::Rd | Operand::Rs1 | Operand::Rs2 => Some(Bank::X),
+            Operand::Fd | Operand::Fs1 | Operand::Fs2 => Some(Bank::F),
+            _ => None,
+        }
+    }
+
+    /// The words of this operand, each with what it takes.
+    fn kinds(self) -> impl Iterator<Item = (&'static str, Kind)> {
+        self.words().iter().map(move |&(word, field)| {
+            let kind = match (self, self.bank()) {
+                (_, Some(bank)) => Kind::Reg(bank),
+                (Operand::Mem, None) if field == "rs1" => Kind::Reg(Bank::X),
+                (Operand::Label, None) => Kind::Label,
+                _ => Kind::Num,
+            };
+            (word, kind)
         })
     }
 }
 
-impl fmt::Display for Fits {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{} fits {}", self.operand, self.insn)
+impl Range {
+    /// Any 32-bit value, signed or unsigned: what `%hi` and `%lo` accept.
+    pub(crate) const WORD: Range = Range {
+        signed: false,
+        width: 32,
+        align: 0,
+        start: -(1 << 31),
+        end: 1 << 32,
+    };
+}
+
+impl Pseudo {
+    pub(crate) fn new(
+        raw: RawPseudo,
+        instructions: &[Instruction],
+        registers: &Registers,
+    ) -> Result<Pseudo, Error> {
+        let at = format!("pseudo {}", raw.name);
+        let err = |msg: String| Error::Invalid {
+            at: at.clone(),
+            msg,
+        };
+        let words: Vec<(&'static str, Kind)> = raw.asm.iter().flat_map(|o| o.kinds()).collect();
+
+        let mut expand = Vec::new();
+        for texts in &raw.expand {
+            let mut lines = Vec::new();
+            let mut conds = Vec::new();
+            let (mut his, mut los) = (Vec::new(), Vec::new());
+            for text in texts {
+                let (line, insn) =
+                    Line::parse(text, &words, instructions, registers).map_err(&err)?;
+                let range = || {
+                    insn.range()
+                        .expect("an instruction with an immediate operand")
+                };
+                for arg in &line.args {
+                    let cond = match *arg {
+                        Arg::Word(w) if words.contains(&(w, Kind::Num)) => (w, range()),
+                        Arg::Hi(w) => {
+                            his.push(range());
+                            (w, Range::WORD)
+                        }
+                        Arg::Lo(w) => {
+                            los.push(range());
+                            (w, Range::WORD)
+                        }
+                        _ => continue,
+                    };
+                    if !conds.contains(&cond) {
+                        conds.push(cond);
+                    }
+                }
+                lines.push(line);
+            }
+            let split = his.iter().all(|h| !h.signed)
+                && los.iter().all(|l| l.signed)
+                && his
+                    .iter()
+                    .all(|h| los.iter().all(|l| h.width + l.width == 32));
+            if !split {
+                return Err(err("%hi and %lo must split 32 bits".to_owned()));
+            }
+            expand.push(Candidate { lines, conds });
+        }
+
+        if !expand
+            .windows(2)
+            .all(|w| w[0].lines.len() < w[1].lines.len())
+        {
+            return Err(err("candidates must grow in length".to_owned()));
+        }
+        let (_, others) = expand
+            .split_last()
+            .ok_or_else(|| err("no candidate".to_owned()))?;
+        if let Some(k) = others.iter().position(|c| c.conds.is_empty()) {
+            return Err(err(format!("candidate {} has no condition", k + 1)));
+        }
+        if expand.len() > 1 && words.iter().any(|&(_, kind)| kind == Kind::Label) {
+            return Err(err(
+                "a pseudo-instruction with a label takes one candidate".to_owned()
+            ));
+        }
+        Ok(Pseudo {
+            name: raw.name,
+            operands: raw.asm,
+            desc: raw.desc,
+            op: raw.op,
+            expand,
+        })
+    }
+}
+
+impl Line {
+    /// Parses `text`, returning the line and the instruction it uses.
+    fn parse<'a>(
+        text: &str,
+        words: &[(&'static str, Kind)],
+        instructions: &'a [Instruction],
+        registers: &Registers,
+    ) -> Result<(Line, &'a Instruction), String> {
+        let (mnemonic, rest) = text.split_once(' ').unwrap_or((text, ""));
+        let insn = instructions
+            .iter()
+            .find(|insn| insn.name == mnemonic)
+            .ok_or_else(|| format!("unknown instruction `{mnemonic}`"))?;
+        let parts: Vec<&str> = match rest.trim() {
+            "" => Vec::new(),
+            rest => rest.split(',').map(str::trim).collect(),
+        };
+        if parts.len() != insn.operands.len() {
+            return Err(format!(
+                "`{mnemonic}` takes {} operands",
+                insn.operands.len()
+            ));
+        }
+        let mut args = Vec::new();
+        for (&operand, part) in insn.operands.iter().zip(parts) {
+            let pieces = match operand {
+                Operand::Mem => {
+                    let (imm, base) = part
+                        .strip_suffix(')')
+                        .and_then(|p| p.split_once('('))
+                        .ok_or_else(|| format!("expected `imm(rs1)`, found `{part}`"))?;
+                    vec![imm.trim(), base.trim()]
+                }
+                _ => vec![part],
+            };
+            for ((_, kind), piece) in operand.kinds().zip(pieces) {
+                args.push(Arg::parse(piece, kind, words, registers)?);
+            }
+        }
+        let line = Line {
+            text: text.to_owned(),
+            insn: insn.name.clone(),
+            args,
+        };
+        Ok((line, insn))
+    }
+}
+
+impl Arg {
+    /// Parses `piece` written where an operand word of `kind` goes.
+    fn parse(
+        piece: &str,
+        kind: Kind,
+        words: &[(&'static str, Kind)],
+        registers: &Registers,
+    ) -> Result<Arg, String> {
+        let word = |w: &str| words.iter().copied().find(|&(x, _)| x == w);
+        match kind {
+            Kind::Reg(bank) => match word(piece) {
+                Some((w, k)) if k == kind => Ok(Arg::Word(w)),
+                None if registers.names(bank).iter().any(|(name, _)| name == piece) => {
+                    Ok(Arg::Lit(piece.to_owned()))
+                }
+                _ => Err(format!("`{piece}` is not {}", bank.noun())),
+            },
+            Kind::Num => {
+                if let Some((w, Kind::Num)) = word(piece) {
+                    return Ok(Arg::Word(w));
+                }
+                let split = |prefix: &str| {
+                    piece
+                        .strip_prefix(prefix)
+                        .and_then(|s| s.strip_suffix(')'))
+                        .and_then(word)
+                        .filter(|&(_, k)| matches!(k, Kind::Num | Kind::Label))
+                        .map(|(w, _)| w)
+                };
+                if let Some(w) = split("%hi(") {
+                    Ok(Arg::Hi(w))
+                } else if let Some(w) = split("%lo(") {
+                    Ok(Arg::Lo(w))
+                } else if piece.parse::<i64>().is_ok() {
+                    Ok(Arg::Lit(piece.to_owned()))
+                } else {
+                    Err(format!("`{piece}` is not an immediate"))
+                }
+            }
+            Kind::Label => match word(piece) {
+                Some((w, Kind::Label)) => Ok(Arg::Word(w)),
+                _ => Err(format!("`{piece}` is not `label`")),
+            },
+        }
     }
 }

@@ -1,10 +1,12 @@
 //! The cpuex26-5 ISA, loaded from `isa.toml`.
 
+use std::collections::HashSet;
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer};
 
 use crate::format::Format;
-use crate::insn::{Instruction, Pseudo, RawInstruction};
+use crate::insn::{Instruction, Pseudo, RawInstruction, RawPseudo};
 
 /// The ISA described by `isa.toml`.
 pub(crate) struct Isa {
@@ -30,14 +32,30 @@ impl Isa {
             .instructions
             .into_iter()
             .map(|raw| Instruction::new(raw, &formats))
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
+        let pseudo = src
+            .pseudo
+            .into_iter()
+            .map(|raw| Pseudo::new(raw, &instructions, &src.registers))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut names = HashSet::new();
+        let all = instructions.iter().map(|i| &i.name);
+        if let Some(dup) = all
+            .chain(pseudo.iter().map(|p| &p.name))
+            .find(|&n| !names.insert(n))
+        {
+            return Err(Error::Invalid {
+                at: "isa.toml".to_owned(),
+                msg: format!("duplicate name `{dup}`"),
+            });
+        }
         Ok(Isa {
             notation: src.notation,
             formats,
             registers: src.registers,
             mmio: src.mmio,
             instructions,
-            pseudo: src.pseudo,
+            pseudo,
             notes: src.notes,
         })
     }
@@ -47,6 +65,7 @@ impl Isa {
         Isa::parse(include_str!("../isa.toml"))
     }
 
+    #[expect(dead_code, reason = "read by the ruledef of pseudo-instructions")]
     pub(crate) fn instruction(&self, name: &str) -> Option<&Instruction> {
         self.instructions.iter().find(|insn| insn.name == name)
     }
@@ -70,7 +89,7 @@ struct Source {
     registers: Registers,
     mmio: Vec<Mmio>,
     instructions: Vec<RawInstruction>,
-    pseudo: Vec<Pseudo>,
+    pseudo: Vec<RawPseudo>,
     notes: Vec<Note>,
 }
 
@@ -86,6 +105,38 @@ pub(crate) struct Notation {
 pub(crate) struct Registers {
     pub(crate) x: Vec<Register>,
     pub(crate) f: Vec<Register>,
+}
+
+/// A register file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Bank {
+    X,
+    F,
+}
+
+impl Bank {
+    /// `an x register` or `an f register`, for messages.
+    pub(crate) fn noun(self) -> &'static str {
+        match self {
+            Bank::X => "an x register",
+            Bank::F => "an f register",
+        }
+    }
+}
+
+impl Registers {
+    /// The names of the registers in `bank` with their numbers: `x0`…`x31` (`f0`…), then the ABI names.
+    pub(crate) fn names(&self, bank: Bank) -> Vec<(String, u32)> {
+        let (prefix, regs) = match bank {
+            Bank::X => ("x", &self.x),
+            Bank::F => ("f", &self.f),
+        };
+        let numbered = (0..).zip(regs).map(|(i, _)| (format!("{prefix}{i}"), i));
+        let abi = (0..)
+            .zip(regs)
+            .flat_map(|(i, reg)| reg.abi.iter().map(move |name| (name.clone(), i)));
+        numbered.chain(abi).collect()
+    }
 }
 
 #[derive(Deserialize)]

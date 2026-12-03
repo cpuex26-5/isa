@@ -328,15 +328,15 @@ fn pseudos(isa: &Isa) -> Markup {
                         td.desc { (ps.desc) }
                         td.sem { (paint(&ps.op, &ps.operands)) }
                         td.exp {
-                            @for cand in &ps.expand {
+                            @for (c, cand) in ps.expand.iter().enumerate() {
                                 div.blk {
-                                    @for (k, line) in cand.to.iter().enumerate() {
-                                        @let (mnemonic, rest) = line.split_once(' ').unwrap_or((line, ""));
+                                    @for (k, line) in cand.lines.iter().enumerate() {
+                                        @let (mnemonic, rest) = line.text.split_once(' ').unwrap_or((&line.text, ""));
                                         div.ln {
                                             span.xm { (mnemonic) }
                                             (paint(rest, &ps.operands))
                                             @if ps.expand.len() > 1 && k == 0 {
-                                                span.cmt { (condition(isa, cand)) }
+                                                span.cmt { (condition(cand, c + 1 == ps.expand.len())) }
                                             }
                                         }
                                     }
@@ -351,14 +351,17 @@ fn pseudos(isa: &Isa) -> Markup {
 }
 
 /// The comment on the first line of an expansion candidate.
-fn condition(isa: &Isa, cand: &Candidate) -> String {
-    let Some(fits) = &cand.cond else {
+/// The comment on the first line of a candidate: its conditions, or `otherwise` for the last.
+fn condition(cand: &Candidate, last: bool) -> String {
+    if last {
         return "# otherwise".to_owned();
-    };
-    match isa.instruction(&fits.insn).and_then(Instruction::range) {
-        Some(range) => format!("# if {fits} {range}"),
-        None => format!("# if {fits}"),
     }
+    let conds: Vec<String> = cand
+        .conds
+        .iter()
+        .map(|(w, r)| format!("{w} in {r}"))
+        .collect();
+    format!("# if {}", conds.join(" and "))
 }
 
 /// `add rd, rs1, rs2` with the mnemonic in bold and the operands coloured.

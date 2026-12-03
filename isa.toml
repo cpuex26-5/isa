@@ -449,7 +449,7 @@ name = "nop"
 asm = ""
 desc = "no operation"
 op = "does none"
-expand = [{ to = ["addi x0, x0, 0"] }]
+expand = [["addi x0, x0, 0"]]
 
 [[pseudo]]
 name = "li"
@@ -457,13 +457,8 @@ asm = "rd, imm"
 desc = "load immediate"
 op = "rd ← imm"
 expand = [
-  { if = "imm fits addi", to = [
-    "addi rd, x0, imm",
-  ] },
-  { to = [
-    "lui rd, %hi(imm)",
-    "addi rd, rd, %lo(imm)",
-  ] },
+  ["addi rd, x0, imm"],
+  ["lui rd, %hi(imm)", "addi rd, rd, %lo(imm)"],
 ]
 
 [[pseudo]]
@@ -471,98 +466,98 @@ name = "la"
 asm = "rd, label"
 desc = "load address"
 op = "rd ← label"
-expand = [{ to = ["lui rd, %hi(label)", "addi rd, rd, %lo(label)"] }]
+expand = [["lui rd, %hi(label)", "addi rd, rd, %lo(label)"]]
 
 [[pseudo]]
 name = "mv"
 asm = "rd, rs1"
 desc = "move"
 op = "rd ← rs1"
-expand = [{ to = ["addi rd, rs1, 0"] }]
+expand = [["addi rd, rs1, 0"]]
 
 [[pseudo]]
 name = "not"
 asm = "rd, rs1"
 desc = "not"
 op = "rd ← ~rs1"
-expand = [{ to = ["xori rd, rs1, -1"] }]
+expand = [["xori rd, rs1, -1"]]
 
 [[pseudo]]
 name = "neg"
 asm = "rd, rs1"
 desc = "negate"
 op = "rd ← −rs1"
-expand = [{ to = ["sub rd, x0, rs1"] }]
+expand = [["sub rd, x0, rs1"]]
 
 [[pseudo]]
 name = "seqz"
 asm = "rd, rs1"
 desc = "set if equal to zero"
 op = "rd ← (rs1 = 0)"
-expand = [{ to = ["sltiu rd, rs1, 1"] }]
+expand = [["sltiu rd, rs1, 1"]]
 
 [[pseudo]]
 name = "snez"
 asm = "rd, rs1"
 desc = "set if not equal to zero"
 op = "rd ← (rs1 ≠ 0)"
-expand = [{ to = ["sltu rd, x0, rs1"] }]
+expand = [["sltu rd, x0, rs1"]]
 
 [[pseudo]]
 name = "beqz"
 asm = "rs1, label"
 desc = "branch if equal to zero"
 op = "if (rs1 = 0) pc ← label"
-expand = [{ to = ["beq rs1, x0, label"] }]
+expand = [["beq rs1, x0, label"]]
 
 [[pseudo]]
 name = "bnez"
 asm = "rs1, label"
 desc = "branch if not equal to zero"
 op = "if (rs1 ≠ 0) pc ← label"
-expand = [{ to = ["bne rs1, x0, label"] }]
+expand = [["bne rs1, x0, label"]]
 
 [[pseudo]]
 name = "bgt"
 asm = "rs1, rs2, label"
 desc = "branch if greater than"
 op = "if (rs1 > rs2) pc ← label"
-expand = [{ to = ["blt rs2, rs1, label"] }]
+expand = [["blt rs2, rs1, label"]]
 
 [[pseudo]]
 name = "ble"
 asm = "rs1, rs2, label"
 desc = "branch if less or equal"
 op = "if (rs1 ≤ rs2) pc ← label"
-expand = [{ to = ["bge rs2, rs1, label"] }]
+expand = [["bge rs2, rs1, label"]]
 
 [[pseudo]]
 name = "j"
 asm = "label"
 desc = "jump"
 op = "pc ← label"
-expand = [{ to = ["jal x0, label"] }]
+expand = [["jal x0, label"]]
 
 [[pseudo]]
 name = "jr"
 asm = "rs1"
 desc = "jump register"
 op = "pc ← rs1"
-expand = [{ to = ["jalr x0, 0(rs1)"] }]
+expand = [["jalr x0, 0(rs1)"]]
 
 [[pseudo]]
 name = "ret"
 asm = ""
 desc = "return"
 op = "pc ← ra"
-expand = [{ to = ["jalr x0, 0(ra)"] }]
+expand = [["jalr x0, 0(ra)"]]
 
 [[pseudo]]
 name = "call"
 asm = "label"
 desc = "call"
 op = "ra ← pc + 4; pc ← label"
-expand = [{ to = ["jal ra, label"] }]
+expand = [["jal ra, label"]]
 
 [[notes]]
 title = "Instruction memory mapping"
