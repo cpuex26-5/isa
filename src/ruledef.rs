@@ -50,20 +50,20 @@ pub(crate) fn ruledef(isa: &Isa) -> String {
 }
 
 /// The body of a rule for a pseudo-instruction candidate: its conditions,
-/// the values of `%hi` and `%lo`, and its lines as `asm { }` blocks.
+/// the values of `%hi` and `%lo`, and its lines in an `asm { }` block.
 fn expansion(isa: &Isa, cand: &Candidate) -> String {
     let mut out = String::new();
     for (word, range) in &cand.conds {
         writeln!(out, "        {}", check(word, word, range)).unwrap();
     }
     let mut locals = Vec::new();
-    let mut blocks = Vec::new();
+    let mut texts = Vec::new();
     for line in &cand.lines {
         let insn = isa.instruction(&line.insn).expect("checked at load");
         let width = insn.range().map_or(0, |range| range.width);
         let mut args = line.args.iter().map(|a| arg(a, width, &mut locals));
         let mut next = || args.next().expect("checked at load");
-        let texts: Vec<String> = insn
+        let args: Vec<String> = insn
             .operands
             .iter()
             .map(|&o| match o {
@@ -71,16 +71,20 @@ fn expansion(isa: &Isa, cand: &Candidate) -> String {
                 _ => next(),
             })
             .collect();
-        let text = match texts.is_empty() {
+        texts.push(match args.is_empty() {
             true => insn.name.clone(),
-            false => format!("{} {}", insn.name, texts.join(", ")),
-        };
-        blocks.push(format!("asm {{ {text} }}"));
+            false => format!("{} {}", insn.name, args.join(", ")),
+        });
     }
     for local in locals {
         writeln!(out, "        {local}").unwrap();
     }
-    writeln!(out, "        {}", blocks.join(" @ ")).unwrap();
+    // One block for all lines, so that `$` in each line is the address of that line.
+    out.push_str("        asm {\n");
+    for text in texts {
+        writeln!(out, "            {text}").unwrap();
+    }
+    out.push_str("        }\n");
     out
 }
 
@@ -121,7 +125,7 @@ fn pattern(name: &str, operands: &[Operand]) -> String {
         .collect();
     match params.is_empty() {
         true => name.to_owned(),
-        false => format!("{name} {}", params.join(", ")),
+        false => format!("{name} {}", params.join(",")),
     }
 }
 
