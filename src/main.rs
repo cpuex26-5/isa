@@ -7,10 +7,12 @@ use clap::{Parser, Subcommand};
 use crate::doc::Commit;
 use crate::isa::Isa;
 
+mod asm;
 mod doc;
 mod format;
 mod insn;
 mod isa;
+mod ruledef;
 
 /// Tools for the cpuex26-5 ISA.
 #[derive(Parser)]
@@ -36,6 +38,8 @@ enum Command {
         #[arg(long, requires = "commit")]
         base: Option<String>,
     },
+    /// Assemble <INPUT>, writing .bin, .hex and .lst next to it
+    Asm { input: PathBuf },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -59,6 +63,7 @@ fn main() -> anyhow::Result<()> {
             let path = out.join("index.html");
             fs::write(&path, html).with_context(|| format!("cannot write {}", path.display()))?;
         }
+        Command::Asm { input } => asm::run(&isa, &input)?,
     }
     Ok(())
 }
