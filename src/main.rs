@@ -38,7 +38,7 @@ enum Command {
         #[arg(long, requires = "commit")]
         base: Option<String>,
     },
-    /// Assemble <INPUT>, writing .bin, .hex and .lst next to it
+    /// Assemble <INPUT>, writing .bin, .hex, .lst and .sym next to it
     Asm { input: PathBuf },
 }
 

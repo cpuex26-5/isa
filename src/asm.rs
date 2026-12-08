@@ -15,10 +15,13 @@ const IMEM_BYTES: usize = 64 * 1024;
 /// The name of the ruledef in customasm's messages.
 const RULEDEF: &str = "<isa>";
 
+#[derive(Default)]
 pub(crate) struct Output {
     pub(crate) bytes: Vec<u8>,
     /// customasm's annotated listing.
     pub(crate) listing: String,
+    /// customasm's symbol table: `name = 0x…` per line.
+    pub(crate) symbols: String,
 }
 
 /// Assembles `src`, called `name` in messages, with the ruledef of `isa`.
@@ -39,23 +42,21 @@ pub(crate) fn assemble(isa: &Isa, name: &str, src: &str) -> Result<Output, Strin
         report.print_all(&mut text, &files, false);
         return Err(String::from_utf8_lossy(&text).into_owned());
     }
-    Ok(match result.output {
-        Some(output) => Output {
-            bytes: output.format_binary(&mut report),
-            listing: output.format_annotated(
-                &files,
-                &util::FormatAnnotatedOptions {
-                    base: 16,
-                    addr_base: 16,
-                    digits_per_group: 2,
-                    display_labels: true,
-                },
-            ),
-        },
-        None => Output {
-            bytes: Vec::new(),
-            listing: String::new(),
-        },
+    let (Some(decls), Some(defs), Some(output)) = (result.decls, result.defs, result.output) else {
+        return Ok(Output::default());
+    };
+    Ok(Output {
+        bytes: output.format_binary(&mut report),
+        listing: output.format_annotated(
+            &files,
+            &util::FormatAnnotatedOptions {
+                base: 16,
+                addr_base: 16,
+                digits_per_group: 2,
+                display_labels: true,
+            },
+        ),
+        symbols: decls.symbols.format_default(&decls, &defs),
     })
 }
 
@@ -68,7 +69,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// Assembles `input`, writing `.bin`, `.hex` and `.lst` next to it.
+/// Assembles `input`, writing `.bin`, `.hex`, `.lst` and `.sym` next to it.
 pub(crate) fn run(isa: &Isa, input: &Path) -> anyhow::Result<()> {
     let src =
         fs::read_to_string(input).with_context(|| format!("cannot read {}", input.display()))?;
@@ -91,5 +92,6 @@ pub(crate) fn run(isa: &Isa, input: &Path) -> anyhow::Result<()> {
     };
     write("bin", &out.bytes)?;
     write("hex", hex(&out.bytes).as_bytes())?;
-    write("lst", out.listing.as_bytes())
+    write("lst", out.listing.as_bytes())?;
+    write("sym", out.symbols.as_bytes())
 }
