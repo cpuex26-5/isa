@@ -1,70 +1,55 @@
 # isa
 
-See [`isa.toml`](isa.toml), the single source of truth of the ISA.
-The doc generated from it is at <https://cpuex26-5.github.io/isa/>.
+cpuex26-5 の ISA, ABI を管理するリポジトリ。
+自動で生成されるアセンブラが含まれる。
 
-To generate the doc locally, run `cargo run -- doc`; it writes `site/index.html`.
+## ISA
 
-## Assembler
+[`isa.toml`](isa.toml) が所謂 Single Source of Truth になっている。
+<https://cpuex26-5.github.io/isa/> はこの TOML から自動生成されており、通常はこの URL を参照することで ISA を確認することが想定されている。
 
-Install `isa` of a version, and assemble a program with it:
+ローカルの開発時には `isa.toml` を編集し、`cargo run -- doc` を実行することで生成される `site/index.html` を参照すればよい。
 
+### Releasing
+
+1. `git push origin vX.Y.Z`
+2. `gh release create vX.Y.Z`
+
+release した時点で discord の webhook を叩いてメッセージが送信されるので注意。
+
+## アセンブラ
+
+### 使い方
+
+repo 内で次のコマンドを実行することで `prog.s` をアセンブルすることができる：
+```
+cargo run asm prog.s
+```
+あるいは、次のコマンドを実行することで、`isa` という名前が `PATH` に入るのでそれを使ってもよい：
 ```
 cargo install --locked --git https://github.com/cpuex26-5/isa --tag vX.Y.Z
-isa asm prog.s
 ```
 
-`isa asm` writes the following next to `prog.s`:
+`prog.s` をアセンブルすると、次のファイルが `prog.s` と同じディレクトリに生成される：
 
-- `prog.bin`: the instruction words, little-endian.
-- `prog.hex`: one instruction word per line, for `$readmemh`.
-- `prog.lst`: the addresses and bytes with the source lines.
+- `prog.bin`: 命令列のバイナリ (little endian)。
+- `prog.hex`: 命令列の hex。`$readmemh` で使うことが想定されている。
+- `prog.lst`: 各命令のアドレスとの対応。人間によるデバッグに使うことが想定される。
 
-The input follows [customasm](https://github.com/hlorenzi/customasm): comments start with `;`, and labels match `[A-Za-z_][A-Za-z0-9_]*`.
-The instructions are placed from address 0.
-Beyond 64 KiB, `isa asm` warns and still writes the output.
+### アセンブリの仕様
+
+- コメントは `;` で開始する。
+- ラベルは `[A-Za-z_][A-Za-z0-9_]*` に match する必要がある。_`.` は使えないので注意！_
+- `.globl` `.text` というようなアセンブラの疑似命令は CPU 実験には必要ないので対応していない。
 
 ## Versions
 
-A version is a git tag `vMAJOR.MINOR.PATCH` with a GitHub Release.
-The kind of a release is decided by whether existing assembly and machine code still work.
+version は git tag で管理されていて、semantic versioning にしたがうものとする：`vMAJOR.MINOR.PATCH`.
+version 番号は互換性の破壊の程度にしたがって決められている：
 
-| Kind | Changes since the previous tag |
+|  | 互換性の程度 |
 | --- | --- |
-| major | removing or renaming an instruction; changing an encoding, a behavior, an immediate width, a register alias, an ABI rule, an MMIO address or the memory layout |
-| minor | adding an instruction, an MMIO register or a pseudo-instruction |
-| patch | fixes that leave the ISA as it is |
+| major | 命令の振舞い・エンコーディングの変更。 |
+| minor | （擬似）命令の追加。 |
+| patch | ISA を変更しない変更。 |
 
-A release takes the largest kind among its changes.
-The version number does not say whether the simulator or the core has work to do; the top of the release notes does.
-
-## Comparing versions
-
-Open the following URL to see how `isa.toml` changed from `<old>` to `<new>`.
-
-```
-https://github.com/cpuex26-5/isa/compare/<old>...<new>#diff-427ed8a84b5b67c0b7fd1613e902d3509ed59aa7db410b430a8eef8639760ac0
-```
-
-`<old>` and `<new>` need not be adjacent: replace `<old>` to compare distant versions.
-
-## Releasing
-
-1. Push the tag `vX.Y.Z`.
-2. Publish the GitHub Release of `vX.Y.Z` with the notes below.
-
-Publishing appends a link to the comparison with the previous version to the notes (except for the first release), and posts them to Discord through the repository secret `DISCORD_WEBHOOK_URL`.
-
-### Release notes
-
-```
-## 各班の対応
-- simulator: 要 — fmin, fmax を実装
-- core: 要 — 同上
-- compiler: 任意 — fmin, fmax が使える
-- アセンブラ: `isa` をこの版で入れ直す
-
-## 変更
-- 命令 fmin, fmax を追加
-- 擬似命令 fabs を追加
-```
