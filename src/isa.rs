@@ -33,6 +33,18 @@ impl Isa {
             .into_iter()
             .map(|raw| Instruction::new(raw, &formats))
             .collect::<Result<Vec<_>, _>>()?;
+        for (i, a) in instructions.iter().enumerate() {
+            // `a` and `b` collide when no bit fixed by both tells them apart.
+            if let Some(b) = instructions[i + 1..]
+                .iter()
+                .find(|b| a.mask & b.mask & (a.pattern ^ b.pattern) == 0)
+            {
+                return Err(Error::Invalid {
+                    at: format!("instruction {}", b.name),
+                    msg: format!("its encoding collides with `{}`", a.name),
+                });
+            }
+        }
         let pseudo = src
             .pseudo
             .into_iter()
@@ -208,20 +220,4 @@ fn one_or_many<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error>
         OneOrMany::One(s) => vec![s],
         OneOrMany::Many(v) => v,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn encodings_are_distinct() {
-        let isa = Isa::embedded().unwrap();
-        for (i, a) in isa.instructions.iter().enumerate() {
-            for b in &isa.instructions[i + 1..] {
-                let differ = a.mask & b.mask & (a.pattern ^ b.pattern);
-                assert_ne!(differ, 0, "{} and {} collide", a.name, b.name);
-            }
-        }
-    }
 }

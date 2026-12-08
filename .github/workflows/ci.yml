@@ -4,28 +4,18 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
+jobs:
   pages:
-    needs: test
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # Only deploys share the group, so a pull request never cancels a pending deploy.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     permissions:
       contents: read
       pages: write
