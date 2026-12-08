@@ -334,35 +334,35 @@ desc = "environment break"
 op = "stop"
 
 [[instructions]]
-name = "fadd"
+name = "fadd.s"
 enc = "R opcode=1010011 funct3=000 funct7=0000000"
 asm = "fd, fs1, fs2"
 desc = "float add"
 op = "fd ← fs1 + fs2"
 
 [[instructions]]
-name = "fsub"
+name = "fsub.s"
 enc = "R opcode=1010011 funct3=000 funct7=0000100"
 asm = "fd, fs1, fs2"
 desc = "float subtract"
 op = "fd ← fs1 − fs2"
 
 [[instructions]]
-name = "fmul"
+name = "fmul.s"
 enc = "R opcode=1010011 funct3=000 funct7=0001000"
 asm = "fd, fs1, fs2"
 desc = "float multiply"
 op = "fd ← fs1 × fs2"
 
 [[instructions]]
-name = "fdiv"
+name = "fdiv.s"
 enc = "R opcode=1010011 funct3=000 funct7=0001100"
 asm = "fd, fs1, fs2"
 desc = "float divide"
 op = "fd ← fs1 / fs2"
 
 [[instructions]]
-name = "fsqrt"
+name = "fsqrt.s"
 enc = "R opcode=1010011 funct3=000 funct7=0101100 rs2=00000"
 asm = "fd, fs1"
 desc = "float square root"
@@ -404,21 +404,21 @@ desc = "float maximum"
 op = "fd ← max(fs1, fs2)"
 
 [[instructions]]
-name = "feq"
+name = "feq.s"
 enc = "R opcode=1010011 funct3=010 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float equal"
 op = "rd ← (fs1 = fs2)"
 
 [[instructions]]
-name = "flt"
+name = "flt.s"
 enc = "R opcode=1010011 funct3=001 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float less than"
 op = "rd ← (fs1 < fs2)"
 
 [[instructions]]
-name = "fle"
+name = "fle.s"
 enc = "R opcode=1010011 funct3=000 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float less or equal"
@@ -478,10 +478,7 @@ name = "li"
 asm = "rd, imm"
 desc = "load immediate"
 op = "rd ← imm"
-expand = [
-  ["addi rd, x0, imm"],
-  ["lui rd, %hi(imm)", "addi rd, rd, %lo(imm)"],
-]
+expand = [["addi rd, x0, imm"], ["lui rd, %hi(imm)", "addi rd, rd, %lo(imm)"]]
 
 [[pseudo]]
 name = "la"
@@ -526,21 +523,21 @@ op = "rd ← (rs1 ≠ 0)"
 expand = [["sltu rd, x0, rs1"]]
 
 [[pseudo]]
-name = "fmv"
+name = "fmv.s"
 asm = "fd, fs1"
 desc = "float move"
 op = "fd ← fs1"
 expand = [["fsgnj fd, fs1, fs1"]]
 
 [[pseudo]]
-name = "fneg"
+name = "fneg.s"
 asm = "fd, fs1"
 desc = "float negate"
 op = "fd ← −fs1"
 expand = [["fsgnjn fd, fs1, fs1"]]
 
 [[pseudo]]
-name = "fabs"
+name = "fabs.s"
 asm = "fd, fs1"
 desc = "float absolute value"
 op = "fd ← |fs1|"
