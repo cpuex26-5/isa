@@ -369,6 +369,13 @@ desc = "float square root"
 op = "fd ← √fs1"
 
 [[instructions]]
+name = "floor"
+enc = "R opcode=1010011 funct3=000 funct7=0100000 rs2=00000"
+asm = "fd, fs1"
+desc = "float floor"
+op = "fd ← ⌊fs1⌋"
+
+[[instructions]]
 name = "fsgnj"
 enc = "R opcode=1010011 funct3=000 funct7=0010000"
 asm = "fd, fs1, fs2"
