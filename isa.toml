@@ -432,6 +432,34 @@ desc = "float less or equal"
 op = "rd ← (fs1 ≤ fs2)"
 
 [[instructions]]
+name = "fbeq"
+enc = "B opcode=1111011 funct3=000"
+asm = "fs1, fs2, label"
+desc = "float branch if equal"
+op = "if (fs1 = fs2) pc ← label"
+
+[[instructions]]
+name = "fbne"
+enc = "B opcode=1111011 funct3=001"
+asm = "fs1, fs2, label"
+desc = "float branch if not equal"
+op = "if (fs1 ≠ fs2) pc ← label"
+
+[[instructions]]
+name = "fblt"
+enc = "B opcode=1111011 funct3=100"
+asm = "fs1, fs2, label"
+desc = "float branch if less than"
+op = "if (fs1 < fs2) pc ← label"
+
+[[instructions]]
+name = "fbge"
+enc = "B opcode=1111011 funct3=101"
+asm = "fs1, fs2, label"
+desc = "float branch if greater or equal"
+op = "if (fs1 ≥ fs2) pc ← label"
+
+[[instructions]]
 name = "fcvt.w.s"
 enc = "R opcode=1010011 funct3=000 funct7=1100000 rs2=00000"
 asm = "rd, fs1"
@@ -458,6 +486,20 @@ enc = "R opcode=1010011 funct3=000 funct7=1111000 rs2=00000"
 asm = "fd, rs1"
 desc = "move integer bits to float register"
 op = "fd ← rs1 as bits"
+
+[[instructions]]
+name = "flui"
+enc = "U opcode=0001011"
+asm = "fd, uimm"
+desc = "float load upper immediate"
+op = "fd ← uimm << 12"
+
+[[instructions]]
+name = "flhi"
+enc = "I opcode=0101011 funct3=000"
+asm = "fd, fs1, uimm"
+desc = "float load lower immediate"
+op = "fd ← {fs1[31:12], uimm}"
 
 [[instructions]]
 name = "flw"
@@ -577,6 +619,20 @@ asm = "rs1, rs2, label"
 desc = "branch if less or equal"
 op = "if (rs1 ≤ rs2) pc ← label"
 expand = [["bge rs2, rs1, label"]]
+
+[[pseudo]]
+name = "fbgt"
+asm = "fs1, fs2, label"
+desc = "float branch if greater than"
+op = "if (fs1 > fs2) pc ← label"
+expand = [["fblt fs2, fs1, label"]]
+
+[[pseudo]]
+name = "fble"
+asm = "fs1, fs2, label"
+desc = "float branch if less or equal"
+op = "if (fs1 ≤ fs2) pc ← label"
+expand = [["fbge fs2, fs1, label"]]
 
 [[pseudo]]
 name = "j"
