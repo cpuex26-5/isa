@@ -49,8 +49,6 @@ pub(crate) fn render(isa: &Isa, date: jiff::civil::Date, commit: Option<Commit<'
                         h2 { "ABI" }
                         h3 { "レジスタ" }
                         div.pg-regs { (registers("x", &isa.registers.x)) (registers("f", &isa.registers.f)) }
-                        h3 { "MMIO" }
-                        (mmio(isa))
                         @for (k, note) in isa.notes.iter().enumerate() {
                             h3 id={ "n-" (k) } { (note.title) }
                             div.pg-note { (markdown(&note.body)) }
@@ -432,31 +430,6 @@ fn registers(bank: &str, regs: &[Register]) -> Markup {
                         td.m { (reg.abi.join(", ")) }
                         td.d { (reg.role) }
                         td.d { @if let Some(saver) = reg.saver { (saver.as_str()) } }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn mmio(isa: &Isa) -> Markup {
-    html! {
-        table.pg-t.pg-kv {
-            thead {
-                tr {
-                    th.l { "Address" }
-                    th.l { "Name" }
-                    th.l { "Access" }
-                    th.l { "Description" }
-                }
-            }
-            tbody {
-                @for reg in &isa.mmio {
-                    tr {
-                        td.m { (format!("{:#010x}", reg.addr)) }
-                        td.m { (reg.name) }
-                        td.m { (reg.dir.as_str()) }
-                        td.d { (reg.desc) }
                     }
                 }
             }

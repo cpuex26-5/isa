@@ -13,7 +13,6 @@ pub(crate) struct Isa {
     pub(crate) notation: Vec<Notation>,
     pub(crate) formats: Vec<Format>,
     pub(crate) registers: Registers,
-    pub(crate) mmio: Vec<Mmio>,
     pub(crate) instructions: Vec<Instruction>,
     pub(crate) pseudo: Vec<Pseudo>,
     pub(crate) notes: Vec<Note>,
@@ -65,7 +64,6 @@ impl Isa {
             notation: src.notation,
             formats,
             registers: src.registers,
-            mmio: src.mmio,
             instructions,
             pseudo,
             notes: src.notes,
@@ -98,7 +96,6 @@ struct Source {
     fields: IndexMap<String, u32>,
     formats: IndexMap<String, String>,
     registers: Registers,
-    mmio: Vec<Mmio>,
     instructions: Vec<RawInstruction>,
     pseudo: Vec<RawPseudo>,
     notes: Vec<Note>,
@@ -171,33 +168,6 @@ impl Saver {
         match self {
             Saver::Caller => "caller",
             Saver::Callee => "callee",
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Mmio {
-    pub(crate) addr: u32,
-    pub(crate) name: String,
-    pub(crate) dir: Access,
-    pub(crate) desc: String,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Access {
-    R,
-    W,
-    Rw,
-}
-
-impl Access {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Access::R => "r",
-            Access::W => "w",
-            Access::Rw => "rw",
         }
     }
 }

@@ -1,6 +1,6 @@
 notation = [
   { sym = "sext", desc = "sign extension to 32 bits" },
-  { sym = "M[a]", desc = "32-bit little-endian word in memory at byte address a" },
+  { sym = "M[a]", desc = "32-bit word in memory at address a; addresses and pc count words" },
   { sym = "x[i:j]", desc = "bits i down to j of x" },
   { sym = "{a, b}", desc = "concatenation, a in the upper bits" },
   { sym = "(c)", desc = "1 if condition c holds, 0 otherwise" },
@@ -22,9 +22,9 @@ rs2 = 5
 R = "funct7 rs2 rs1 funct3 rd opcode"
 I = "imm[11:0] rs1 funct3 rd opcode"
 S = "imm[11:5] rs2 rs1 funct3 imm[4:0] opcode"
-B = "imm[12|10:5] rs2 rs1 funct3 imm[4:1|11] opcode"
+B = "imm[11|9:4] rs2 rs1 funct3 imm[3:0|10] opcode"
 U = "imm[19:0] rd opcode"
-J = "imm[20|10:1|11|19:12] rd opcode"
+J = "imm[19|9:0|10|18:11] rd opcode"
 
 [registers]
 x = [
@@ -98,30 +98,6 @@ f = [
   { abi = "ft10", role = "temporary", saver = "caller" },
   { abi = "ft11", role = "temporary", saver = "caller" },
 ]
-
-[[mmio]]
-addr = 0xffff0000
-name = "UART_TX_DATA"
-dir = "w"
-desc = "send bits[7:0] through UART"
-
-[[mmio]]
-addr = 0xffff0004
-name = "UART_RX_DATA"
-dir = "r"
-desc = "read 1 byte to bits[7:0] through UART"
-
-[[mmio]]
-addr = 0xffff0008
-name = "UART_STATUS"
-dir = "r"
-desc = "UART status: [3:0] = { RX_OVERRUN, RX_ERROR, TX_READY, RX_VALID }"
-
-[[mmio]]
-addr = 0xffff0010
-name = "SEVENSEG_DATA"
-dir = "w"
-desc = "bits [31:0] as seven-segment display"
 
 [[instructions]]
 name = "add"
@@ -317,14 +293,14 @@ name = "jal"
 enc = "J opcode=1101111"
 asm = "rd, label"
 desc = "jump and link"
-op = "rd ← pc + 4; pc ← label"
+op = "rd ← pc + 1; pc ← label"
 
 [[instructions]]
 name = "jalr"
 enc = "I opcode=1100111 funct3=000"
 asm = "rd, imm(rs1)"
 desc = "jump and link register"
-op = "rd ← pc + 4; pc ← (rs1 + sext(imm)) & ~1"
+op = "rd ← pc + 1; pc ← rs1 + sext(imm)"
 
 [[instructions]]
 name = "ebreak"
@@ -673,20 +649,20 @@ expand = [["jalr x0, 0(ra)"]]
 name = "call"
 asm = "label"
 desc = "call"
-op = "ra ← pc + 4; pc ← label"
+op = "ra ← pc + 1; pc ← label"
 expand = [["jal ra, label"]]
 
 [[notes]]
 title = "Instruction memory mapping"
 body = """
-- 64 KiB [0x00000000, 0x0000FFFF].
+- 16 Ki words [0x0000, 0x3FFF] (64 KiB).
 - The entry point is 0.
 """
 
 [[notes]]
 title = "Data memory mapping"
 body = """
-- 128 MiB [0x00000000, 0x07FFFFFF].
-- The initial stack pointer is 0x08000000, right above the top.
+- 32 Mi words [0x00000000, 0x01FFFFFF] (128 MiB).
+- The initial stack pointer is 0x02000000, right above the top.
 - The static field starts from the bottom (0x0), and the initial heap pointer is right above.
 """

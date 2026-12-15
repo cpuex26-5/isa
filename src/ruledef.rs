@@ -7,7 +7,8 @@ use crate::insn::{Arg, Candidate, Instruction, Operand, Range};
 use crate::isa::{Bank, Isa};
 
 /// The customasm ruledef of `isa`: the subruledefs `xreg` and `freg`, a rule per
-/// instruction and per pseudo-instruction candidate, and the bank `text` at address 0.
+/// instruction and per pseudo-instruction candidate, and the bank `text` of 32-bit
+/// words at address 0.
 pub(crate) fn ruledef(isa: &Isa) -> String {
     let mut out = String::new();
     for (bank, name) in [(Bank::X, "xreg"), (Bank::F, "freg")] {
@@ -45,7 +46,7 @@ pub(crate) fn ruledef(isa: &Isa) -> String {
             out.push_str("    }\n");
         }
     }
-    out.push_str("}\n#bankdef text { #addr 0, #outp 0 }\n");
+    out.push_str("}\n#bankdef text { #bits 32, #addr 0, #outp 0 }\n");
     out
 }
 
