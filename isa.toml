@@ -334,6 +334,20 @@ desc = "environment break"
 op = "stop"
 
 [[instructions]]
+name = "in"
+enc = "I opcode=1011011 funct3=000 rs1=00000 imm[11:0]=000000000000"
+asm = "rd"
+desc = "input a byte"
+op = "rd ← byte received through UART, zero-extended; waits for one"
+
+[[instructions]]
+name = "out"
+enc = "I opcode=1011011 funct3=001 rd=00000 imm[11:0]=000000000000"
+asm = "rs1"
+desc = "output a byte"
+op = "send rs1[7:0] through UART; waits while the transmitter is full"
+
+[[instructions]]
 name = "fadd.s"
 enc = "R opcode=1010011 funct3=000 funct7=0000000"
 asm = "fd, fs1, fs2"
