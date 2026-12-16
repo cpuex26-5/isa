@@ -324,35 +324,35 @@ desc = "output a byte"
 op = "send rs1[7:0] through UART; waits while the transmitter is full"
 
 [[instructions]]
-name = "fadd.s"
+name = "fadd"
 enc = "R opcode=1010011 funct3=000 funct7=0000000"
 asm = "fd, fs1, fs2"
 desc = "float add"
 op = "fd ← fs1 + fs2"
 
 [[instructions]]
-name = "fsub.s"
+name = "fsub"
 enc = "R opcode=1010011 funct3=000 funct7=0000100"
 asm = "fd, fs1, fs2"
 desc = "float subtract"
 op = "fd ← fs1 − fs2"
 
 [[instructions]]
-name = "fmul.s"
+name = "fmul"
 enc = "R opcode=1010011 funct3=000 funct7=0001000"
 asm = "fd, fs1, fs2"
 desc = "float multiply"
 op = "fd ← fs1 × fs2"
 
 [[instructions]]
-name = "fdiv.s"
+name = "fdiv"
 enc = "R opcode=1010011 funct3=000 funct7=0001100"
 asm = "fd, fs1, fs2"
 desc = "float divide"
 op = "fd ← fs1 / fs2"
 
 [[instructions]]
-name = "fsqrt.s"
+name = "fsqrt"
 enc = "R opcode=1010011 funct3=000 funct7=0101100 rs2=00000"
 asm = "fd, fs1"
 desc = "float square root"
@@ -401,21 +401,21 @@ desc = "float maximum"
 op = "fd ← max(fs1, fs2)"
 
 [[instructions]]
-name = "feq.s"
+name = "feq"
 enc = "R opcode=1010011 funct3=010 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float equal"
 op = "rd ← (fs1 = fs2)"
 
 [[instructions]]
-name = "flt.s"
+name = "flt"
 enc = "R opcode=1010011 funct3=001 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float less than"
 op = "rd ← (fs1 < fs2)"
 
 [[instructions]]
-name = "fle.s"
+name = "fle"
 enc = "R opcode=1010011 funct3=000 funct7=1010000"
 asm = "rd, fs1, fs2"
 desc = "float less or equal"
@@ -562,21 +562,21 @@ op = "rd ← (rs1 ≠ 0)"
 expand = [["sltu rd, x0, rs1"]]
 
 [[pseudo]]
-name = "fmv.s"
+name = "fmv"
 asm = "fd, fs1"
 desc = "float move"
 op = "fd ← fs1"
 expand = [["fsgnj fd, fs1, fs1"]]
 
 [[pseudo]]
-name = "fneg.s"
+name = "fneg"
 asm = "fd, fs1"
 desc = "float negate"
 op = "fd ← −fs1"
 expand = [["fsgnjn fd, fs1, fs1"]]
 
 [[pseudo]]
-name = "fabs.s"
+name = "fabs"
 asm = "fd, fs1"
 desc = "float absolute value"
 op = "fd ← |fs1|"
