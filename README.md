@@ -12,8 +12,9 @@ cpuex26-5 の ISA, ABI を管理するリポジトリ。
 
 ### Releasing
 
-1. `git push origin vX.Y.Z`
-2. `gh release create vX.Y.Z`
+1. `git tag vX.Y.Z`
+2. `git push --atomic origin main vX.Y.Z`
+3. `gh release create vX.Y.Z`
 
 release した時点で discord の webhook を叩いてメッセージが送信されるので注意。
 

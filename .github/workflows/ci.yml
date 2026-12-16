@@ -3,7 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -26,10 +25,8 @@ jobs:
     env:
       TZ: Asia/Tokyo
     steps:
-      # Build from main even on a tag push, so the doc drops its link to the unreleased changes.
       - uses: actions/checkout@v7
         with:
-          ref: main
           fetch-depth: 0
       - uses: Swatinem/rust-cache@v2
       - id: rev
