@@ -485,7 +485,7 @@ desc = "float load upper immediate"
 op = "fd ← uimm << 12"
 
 [[instructions]]
-name = "flhi"
+name = "flli"
 enc = "I opcode=0101011 funct3=000"
 asm = "fd, fs1, uimm"
 desc = "float load lower immediate"
