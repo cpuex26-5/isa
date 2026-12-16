@@ -35,8 +35,8 @@ cargo install --locked --git https://github.com/cpuex26-5/isa --tag vX.Y.Z
 
 - `prog.bin`: 命令列のバイナリ (little endian)。
 - `prog.hex`: 命令列の hex。`$readmemh` で使うことが想定されている。
-- `prog.lst`: 各命令のワードアドレスとの対応。人間によるデバッグに使うことが想定される。
-- `prog.sym`: ラベルとそのワードアドレスの対応。1 行に `label = 0x7` の形で書かれていて、simulator などが機械的に読むことが想定される。
+- `prog.lst`: 各命令のアドレスとの対応。人間によるデバッグに使うことが想定される。
+- `prog.sym`: ラベルとその位置の対応。1 行に `label = 0x1c` の形で書かれていて、simulator などが機械的に読むことが想定される。
 
 ### アセンブリの仕様
 
