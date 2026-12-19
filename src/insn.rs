@@ -291,14 +291,30 @@ pub(crate) struct Pseudo {
     pub(crate) operands: Vec<Operand>,
     pub(crate) desc: String,
     pub(crate) op: String,
-    /// In increasing length; the shortest whose `conds` hold is used.
+    /// In increasing length; the shortest whose `conds` hold is used. Named after an
+    /// instruction, it overrides the instruction, which is then its first candidate.
     pub(crate) expand: Vec<Candidate>,
 }
 
 pub(crate) struct Candidate {
     pub(crate) lines: Vec<Line>,
-    /// The values the numeric operands must take, without duplicates, in order of first use.
-    pub(crate) conds: Vec<(&'static str, Range)>,
+    /// Without duplicates, in order of first use.
+    pub(crate) conds: Vec<Cond>,
+}
+
+/// A condition for choosing a candidate.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cond {
+    /// The operand `word`, passed to an instruction as is, is in the range.
+    Fits(&'static str, Range),
+    /// The offset of `label` from the line `at` bytes into the candidate is in `range`.
+    Reaches {
+        label: &'static str,
+        at: u32,
+        range: Range,
+    },
+    /// The operand `word`, split by `%hi` and `%lo`, is in [`Range::WORD`].
+    Word(&'static str),
 }
 
 /// A line of an expansion, such as `lui rd, %hi(imm)`.
@@ -314,7 +330,7 @@ pub(crate) struct Line {
 pub(crate) enum Arg {
     /// An operand of the pseudo-instruction, by its word (`rd`, `imm`, `label`, …).
     Word(&'static str),
-    /// A register or a number written as is, such as `x0` or `-1`.
+    /// A register, a number or an address written as is, such as `x0`, `-1` or `$ + 8`.
     Lit(String),
     /// `%hi(word)`
     Hi(&'static str),
@@ -383,7 +399,7 @@ impl Pseudo {
             let mut lines = Vec::new();
             let mut conds = Vec::new();
             let (mut his, mut los) = (Vec::new(), Vec::new());
-            for text in texts {
+            for (k, text) in texts.iter().enumerate() {
                 let (line, insn) =
                     Line::parse(text, &words, instructions, registers).map_err(&err)?;
                 let range = || {
@@ -392,14 +408,20 @@ impl Pseudo {
                 };
                 for arg in &line.args {
                     let cond = match *arg {
-                        Arg::Word(w) if words.contains(&(w, Kind::Num)) => (w, range()),
+                        Arg::Word(w) if words.contains(&(w, Kind::Num)) => Cond::Fits(w, range()),
+                        Arg::Word(w) if words.contains(&(w, Kind::Label)) => Cond::Reaches {
+                            label: w,
+                            // Each line is a 4-byte instruction.
+                            at: 4 * k as u32,
+                            range: range(),
+                        },
                         Arg::Hi(w) => {
                             his.push(range());
-                            (w, Range::WORD)
+                            Cond::Word(w)
                         }
                         Arg::Lo(w) => {
                             los.push(range());
-                            (w, Range::WORD)
+                            Cond::Word(w)
                         }
                         _ => continue,
                     };
@@ -426,16 +448,34 @@ impl Pseudo {
         {
             return Err(err("candidates must grow in length".to_owned()));
         }
-        let (_, others) = expand
-            .split_last()
+        let (last, others) = expand
+            .split_last_mut()
             .ok_or_else(|| err("no candidate".to_owned()))?;
+        // The last candidate is used whenever the others are not: its lines themselves
+        // check the operands they take as is.
+        last.conds.retain(|c| matches!(c, Cond::Word(_)));
         if let Some(k) = others.iter().position(|c| c.conds.is_empty()) {
             return Err(err(format!("candidate {} has no condition", k + 1)));
         }
-        if expand.len() > 1 && words.iter().any(|&(_, kind)| kind == Kind::Label) {
-            return Err(err(
-                "a pseudo-instruction with a label takes one candidate".to_owned()
-            ));
+        if let Some(insn) = instructions.iter().find(|insn| insn.name == raw.name) {
+            let itself = match &expand[0].lines[..] {
+                [line] => {
+                    line.insn == insn.name
+                        && line.args.len() == words.len()
+                        && line
+                            .args
+                            .iter()
+                            .zip(&words)
+                            .all(|(arg, &(word, _))| matches!(*arg, Arg::Word(w) if w == word))
+                }
+                _ => false,
+            };
+            if raw.asm != insn.operands || !itself {
+                return Err(err(
+                    "overriding an instruction, it takes the same operands and has the instruction as its first candidate"
+                        .to_owned(),
+                ));
+            }
         }
         Ok(Pseudo {
             name: raw.name,
@@ -534,10 +574,20 @@ impl Arg {
                     Err(format!("`{piece}` is not an immediate"))
                 }
             }
-            Kind::Label => match word(piece) {
-                Some((w, Kind::Label)) => Ok(Arg::Word(w)),
-                _ => Err(format!("`{piece}` is not `label`")),
-            },
+            Kind::Label => {
+                // `$`, `$ + n` or `$ - n`: an address relative to the line.
+                let here = piece.strip_prefix('$').map(str::trim).is_some_and(|rest| {
+                    rest.is_empty()
+                        || rest
+                            .strip_prefix(['+', '-'])
+                            .is_some_and(|n| n.trim().parse::<u32>().is_ok())
+                });
+                match word(piece) {
+                    Some((w, Kind::Label)) => Ok(Arg::Word(w)),
+                    _ if here => Ok(Arg::Lit(piece.to_owned())),
+                    _ => Err(format!("`{piece}` is neither `label` nor `$ + n`")),
+                }
+            }
         }
     }
 }

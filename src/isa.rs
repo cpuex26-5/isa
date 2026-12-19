@@ -50,11 +50,13 @@ impl Isa {
             .into_iter()
             .map(|raw| Pseudo::new(raw, &instructions, &src.registers))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut names = HashSet::new();
-        let all = instructions.iter().map(|i| &i.name);
-        if let Some(dup) = all
-            .chain(pseudo.iter().map(|p| &p.name))
-            .find(|&n| !names.insert(n))
+        // A pseudo-instruction may share the name of an instruction, which it overrides.
+        let (mut insns, mut pseudos) = (HashSet::new(), HashSet::new());
+        if let Some(dup) = instructions
+            .iter()
+            .map(|i| &i.name)
+            .find(|&n| !insns.insert(n))
+            .or_else(|| pseudo.iter().map(|p| &p.name).find(|&n| !pseudos.insert(n)))
         {
             return Err(Error::Invalid {
                 at: "isa.toml".to_owned(),
@@ -75,6 +77,11 @@ impl Isa {
     /// The `isa.toml` of this repository, embedded at build time.
     pub(crate) fn embedded() -> Result<Isa, Error> {
         Isa::parse(include_str!("../isa.toml"))
+    }
+
+    /// Whether a pseudo-instruction overrides the instruction `name`.
+    pub(crate) fn overrides(&self, name: &str) -> bool {
+        self.pseudo.iter().any(|ps| ps.name == name)
     }
 
     pub(crate) fn instruction(&self, name: &str) -> Option<&Instruction> {

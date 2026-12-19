@@ -3,11 +3,15 @@
 use std::fmt::Write as _;
 
 use crate::format::SlotKind;
-use crate::insn::{Arg, Candidate, Instruction, Operand, Range};
+use crate::insn::{Arg, Candidate, Cond, Instruction, Operand, Range};
 use crate::isa::{Bank, Isa};
 
 /// The customasm ruledef of `isa`: the subruledefs `xreg` and `freg`, a rule per
 /// instruction and per pseudo-instruction candidate, and the bank `text` at address 0.
+///
+/// The lines of an expansion use the instructions as such, not the pseudo-instructions
+/// that override them: an overridden instruction has a second rule, named by [`bare`],
+/// for them. Otherwise the expansions of `beq` and `bne`, each using the other, recur.
 pub(crate) fn ruledef(isa: &Isa) -> String {
     let mut out = String::new();
     for (bank, name) in [(Bank::X, "xreg"), (Bank::F, "freg")] {
@@ -22,24 +26,15 @@ pub(crate) fn ruledef(isa: &Isa) -> String {
     }
     out.push_str("#ruledef {\n");
     for insn in &isa.instructions {
-        writeln!(out, "    {} => {{", pattern(&insn.name, &insn.operands)).unwrap();
-        if let Some(word) = insn.filler("imm") {
-            let range = insn
-                .range()
-                .expect("an instruction with an immediate operand");
-            let var = if word == "label" {
-                out.push_str("        off = label - $\n");
-                "off"
-            } else {
-                word
-            };
-            writeln!(out, "        {}", check(var, word, &range)).unwrap();
+        out.push_str(&rule(&insn.name, insn));
+        if isa.overrides(&insn.name) {
+            out.push_str(&rule(&bare(&insn.name), insn));
         }
-        writeln!(out, "        $le({})", encoding(insn)).unwrap();
-        out.push_str("    }\n");
     }
     for ps in &isa.pseudo {
-        for cand in &ps.expand {
+        // The first candidate of an overriding pseudo-instruction is the instruction's rule.
+        let skip = usize::from(isa.instruction(&ps.name).is_some());
+        for cand in &ps.expand[skip..] {
             writeln!(out, "    {} => {{", pattern(&ps.name, &ps.operands)).unwrap();
             out.push_str(&expansion(isa, cand));
             out.push_str("    }\n");
@@ -49,12 +44,45 @@ pub(crate) fn ruledef(isa: &Isa) -> String {
     out
 }
 
+/// The name of the rule of an overridden instruction `name` as such.
+fn bare(name: &str) -> String {
+    format!("%{name}")
+}
+
+/// The rule of `insn` named `name`: its range check and its encoding.
+fn rule(name: &str, insn: &Instruction) -> String {
+    let mut out = String::new();
+    writeln!(out, "    {} => {{", pattern(name, &insn.operands)).unwrap();
+    if let Some(word) = insn.filler("imm") {
+        let range = insn
+            .range()
+            .expect("an instruction with an immediate operand");
+        let var = if word == "label" {
+            out.push_str("        off = label - $\n");
+            "off"
+        } else {
+            word
+        };
+        writeln!(out, "        {}", check(var, word, &range)).unwrap();
+    }
+    writeln!(out, "        $le({})", encoding(insn)).unwrap();
+    out.push_str("    }\n");
+    out
+}
+
 /// The body of a rule for a pseudo-instruction candidate: its conditions,
 /// the values of `%hi` and `%lo`, and its lines in an `asm { }` block.
 fn expansion(isa: &Isa, cand: &Candidate) -> String {
     let mut out = String::new();
-    for (word, range) in &cand.conds {
-        writeln!(out, "        {}", check(word, word, range)).unwrap();
+    for cond in &cand.conds {
+        let line = match *cond {
+            Cond::Fits(word, range) => check(word, word, &range),
+            Cond::Reaches { label, at, range } => {
+                check(&format!("({label} - $ - {at})"), label, &range)
+            }
+            Cond::Word(word) => check(word, word, &Range::WORD),
+        };
+        writeln!(out, "        {line}").unwrap();
     }
     let mut locals = Vec::new();
     let mut texts = Vec::new();
@@ -71,9 +99,13 @@ fn expansion(isa: &Isa, cand: &Candidate) -> String {
                 _ => next(),
             })
             .collect();
+        let name = match isa.overrides(&insn.name) {
+            true => bare(&insn.name),
+            false => insn.name.clone(),
+        };
         texts.push(match args.is_empty() {
-            true => insn.name.clone(),
-            false => format!("{} {}", insn.name, args.join(", ")),
+            true => name,
+            false => format!("{name} {}", args.join(", ")),
         });
     }
     for local in locals {

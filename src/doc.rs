@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 
 use crate::format::{Format, SlotKind, format_bits};
-use crate::insn::{Candidate, Instruction, Operand};
+use crate::insn::{Candidate, Cond, Instruction, Operand, Range};
 use crate::isa::{Isa, Register};
 
 const CSS: &str = include_str!("doc.css");
@@ -359,7 +359,16 @@ fn condition(cand: &Candidate, last: bool) -> String {
     let conds: Vec<String> = cand
         .conds
         .iter()
-        .map(|(w, r)| format!("{w} in {r}"))
+        .map(|cond| match *cond {
+            Cond::Fits(word, range) => format!("{word} in {range}"),
+            Cond::Reaches {
+                label,
+                at: 0,
+                range,
+            } => format!("{label} − pc in {range}"),
+            Cond::Reaches { label, at, range } => format!("{label} − (pc + {at}) in {range}"),
+            Cond::Word(word) => format!("{word} in {}", Range::WORD),
+        })
         .collect();
     format!("# if {}", conds.join(" and "))
 }

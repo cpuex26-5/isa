@@ -593,46 +593,102 @@ op = "fd ← |fs1|"
 expand = [["fsgnjx fd, fs1, fs1"]]
 
 [[pseudo]]
+name = "beq"
+asm = "rs1, rs2, label"
+desc = "branch if equal"
+op = "if (rs1 = rs2) pc ← label"
+expand = [["beq rs1, rs2, label"], ["bne rs1, rs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "bne"
+asm = "rs1, rs2, label"
+desc = "branch if not equal"
+op = "if (rs1 ≠ rs2) pc ← label"
+expand = [["bne rs1, rs2, label"], ["beq rs1, rs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "blt"
+asm = "rs1, rs2, label"
+desc = "branch if less than"
+op = "if (rs1 < rs2) pc ← label"
+expand = [["blt rs1, rs2, label"], ["bge rs1, rs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "bge"
+asm = "rs1, rs2, label"
+desc = "branch if greater or equal"
+op = "if (rs1 ≥ rs2) pc ← label"
+expand = [["bge rs1, rs2, label"], ["blt rs1, rs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "fbeq"
+asm = "fs1, fs2, label"
+desc = "float branch if equal"
+op = "if (fs1 = fs2) pc ← label"
+expand = [["fbeq fs1, fs2, label"], ["fbne fs1, fs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "fbne"
+asm = "fs1, fs2, label"
+desc = "float branch if not equal"
+op = "if (fs1 ≠ fs2) pc ← label"
+expand = [["fbne fs1, fs2, label"], ["fbeq fs1, fs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "fblt"
+asm = "fs1, fs2, label"
+desc = "float branch if less than"
+op = "if (fs1 < fs2) pc ← label"
+expand = [["fblt fs1, fs2, label"], ["fbge fs1, fs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
+name = "fbge"
+asm = "fs1, fs2, label"
+desc = "float branch if greater or equal"
+op = "if (fs1 ≥ fs2) pc ← label"
+expand = [["fbge fs1, fs2, label"], ["fblt fs1, fs2, $ + 8", "jal x0, label"]]
+
+[[pseudo]]
 name = "beqz"
 asm = "rs1, label"
 desc = "branch if equal to zero"
 op = "if (rs1 = 0) pc ← label"
-expand = [["beq rs1, x0, label"]]
+expand = [["beq rs1, x0, label"], ["bne rs1, x0, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "bnez"
 asm = "rs1, label"
 desc = "branch if not equal to zero"
 op = "if (rs1 ≠ 0) pc ← label"
-expand = [["bne rs1, x0, label"]]
+expand = [["bne rs1, x0, label"], ["beq rs1, x0, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "bgt"
 asm = "rs1, rs2, label"
 desc = "branch if greater than"
 op = "if (rs1 > rs2) pc ← label"
-expand = [["blt rs2, rs1, label"]]
+expand = [["blt rs2, rs1, label"], ["bge rs2, rs1, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "ble"
 asm = "rs1, rs2, label"
 desc = "branch if less or equal"
 op = "if (rs1 ≤ rs2) pc ← label"
-expand = [["bge rs2, rs1, label"]]
+expand = [["bge rs2, rs1, label"], ["blt rs2, rs1, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "fbgt"
 asm = "fs1, fs2, label"
 desc = "float branch if greater than"
 op = "if (fs1 > fs2) pc ← label"
-expand = [["fblt fs2, fs1, label"]]
+expand = [["fblt fs2, fs1, label"], ["fbge fs2, fs1, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "fble"
 asm = "fs1, fs2, label"
 desc = "float branch if less or equal"
 op = "if (fs1 ≤ fs2) pc ← label"
-expand = [["fbge fs2, fs1, label"]]
+expand = [["fbge fs2, fs1, label"], ["fblt fs2, fs1, $ + 8", "jal x0, label"]]
 
 [[pseudo]]
 name = "j"
