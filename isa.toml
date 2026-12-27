@@ -12,6 +12,7 @@ notation = [
 
 [fields]
 opcode = 7
+funct1 = 1
 funct3 = 3
 funct7 = 7
 rd = 5
@@ -25,6 +26,7 @@ S = "imm[11:5] rs2 rs1 funct3 imm[4:0] opcode"
 B = "imm[12|10:5] rs2 rs1 funct3 imm[4:1|11] opcode"
 U = "imm[19:0] rd opcode"
 J = "imm[20|10:1|11|19:12] rd opcode"
+P = "imm[13:2] rs1 funct1 imm[15:14] rd opcode"
 
 [registers]
 x = [
@@ -322,6 +324,20 @@ enc = "I opcode=1011011 funct3=001 rd=00000 imm[11:0]=000000000000"
 asm = "rs1"
 desc = "output a byte"
 op = "send rs1[7:0] through UART; waits while the transmitter is full"
+
+[[instructions]]
+name = "pfor"
+enc = "P opcode=1101011 funct1=0"
+asm = "rd, rs1, target"
+desc = "speculative parallel for"
+op = "run tasks 0 … rs1 − 1 at target; rd ← 0 if committed, else nonzero"
+
+[[instructions]]
+name = "dcont"
+enc = "P opcode=1101011 funct1=1 rd=00000 rs1=00000"
+asm = "target"
+desc = "deferred continuation"
+op = "pc ← target; at the end of a task, deferred until all tasks end"
 
 [[instructions]]
 name = "fadd"
@@ -719,6 +735,8 @@ body = """
 title = "Data memory mapping"
 body = """
 - 32 Mi words [0x00000000, 0x01FFFFFF] (128 MiB).
-- The initial stack pointer is 0x02000000, right above the top.
-- The static field starts from the bottom (0x0), and the initial heap pointer is right above.
+- Global: [0x00000000, 0x000001FF] (2 KiB). The static field starts from the bottom.
+- Stack: [0x00000200, 0x000003FF] (2 KiB). The initial stack pointer is 0x00000400, right above the top.
+- Reserved: [0x00000400, 0x00003FFF].
+- Heap: [0x00004000, 0x01FFFFFF]. The initial heap pointer is 0x00004000.
 """

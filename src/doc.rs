@@ -225,7 +225,7 @@ fn formats(isa: &Isa, cols: &[(u32, u32)]) -> Markup {
 fn notation(isa: &Isa) -> Markup {
     html! {
         dl.pg-gloss {
-            @for word in ["imm", "uimm", "shamt", "label"] {
+            @for word in ["imm", "uimm", "shamt", "label", "target"] {
                 @let lines = ranges(isa, word);
                 @if !lines.is_empty() {
                     dt { span.t-imm { (word) } }
@@ -256,10 +256,10 @@ fn ranges(isa: &Isa, word: &str) -> Vec<String> {
             None => groups.push((range, vec![format])),
         }
     }
-    let what = if word == "label" {
-        "pc-relative offset"
-    } else {
-        "immediate"
+    let what = match word {
+        "label" => "pc-relative offset",
+        "target" => "absolute address",
+        _ => "immediate",
     };
     groups
         .iter()

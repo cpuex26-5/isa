@@ -19,13 +19,16 @@ pub(crate) enum Operand {
     Imm,
     Uimm,
     Shamt,
+    /// A code address, encoded relative to pc.
     Label,
+    /// A code address, encoded as is.
+    Target,
     /// `imm(rs1)`
     Mem,
 }
 
 impl Operand {
-    const ALL: [Operand; 11] = [
+    const ALL: [Operand; 12] = [
         Operand::Rd,
         Operand::Rs1,
         Operand::Rs2,
@@ -36,6 +39,7 @@ impl Operand {
         Operand::Uimm,
         Operand::Shamt,
         Operand::Label,
+        Operand::Target,
         Operand::Mem,
     ];
 
@@ -53,6 +57,7 @@ impl Operand {
             Operand::Uimm => &[("uimm", "imm")],
             Operand::Shamt => &[("shamt", "imm")],
             Operand::Label => &[("label", "imm")],
+            Operand::Target => &[("target", "imm")],
             Operand::Mem => &[("imm", "imm"), ("rs1", "rs1")],
         }
     }
@@ -362,7 +367,7 @@ impl Operand {
             let kind = match (self, self.bank()) {
                 (_, Some(bank)) => Kind::Reg(bank),
                 (Operand::Mem, None) if field == "rs1" => Kind::Reg(Bank::X),
-                (Operand::Label, None) => Kind::Label,
+                (Operand::Label | Operand::Target, None) => Kind::Label,
                 _ => Kind::Num,
             };
             (word, kind)
